@@ -25,9 +25,23 @@ let v: laxjson::Value = laxjson::from_str(r#"
   still fail.
 - Serialization is unchanged and always writes strict JSON.
 - `RawValue` keeps the input text as-is, so it can contain comments and
-  trailing commas. Writing it back out emits them too.
-- Based on serde_json 1.0.154. `scripts/rename.sh` re-applies the rename after
-  merging upstream.
+  trailing commas. Writing it back out emits them too. A `RawValue` built from
+  a `Map` must not start or end with a comment, or it is rejected.
+- Based on serde_json 1.0.157.
+
+## Syncing upstream
+
+The laxjson changes are a patch stack on top of a serde_json release tag.
+
+1. `git fetch upstream --tags`
+2. New branch from `main`, then
+   `git rebase --onto <new tag> <old tag>`.
+3. On conflicts take upstream's side, run `scripts/rename.sh`, then redo the
+   Cargo.toml metadata by hand.
+4. Port any new strict parsing code (like `ignore_raw_value`) to accept
+   comments and trailing commas. Run the CI test matrix on every commit.
+5. Tag the result `patches/<tag>` and `git merge -s ours main`, so `main`
+   fast-forwards without a force push.
 
 ## Thanks
 

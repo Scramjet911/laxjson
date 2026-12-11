@@ -304,7 +304,7 @@
 //! [macro]: crate::json
 //! [`serde-json-core`]: https://github.com/rust-embedded-community/serde-json-core
 
-#![doc(html_root_url = "https://docs.rs/laxjson/1.0.0")]
+#![doc(html_root_url = "https://docs.rs/laxjson/1.0.1")]
 // Ignored clippy lints
 #![allow(
     clippy::collapsible_else_if,

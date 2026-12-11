@@ -1,6 +1,6 @@
 [package]
 name = "laxjson"
-version = "1.0.0"
+version = "1.0.1"
 categories = ["encoding", "parser-implementations", "no-std"]
 description = "Fork of serde_json (https://github.com/serde-rs/json) that accepts comments and trailing commas"
 documentation = "https://docs.rs/laxjson"
