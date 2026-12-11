@@ -1466,6 +1466,17 @@ impl<'de> Deserializer<StrRead<'de>> {
             enclosing = Some(frame);
         }
     }
+
+    /// Checks that nothing follows a RawValue, comments included.
+    pub(crate) fn end_raw_value(&mut self) -> Result<()> {
+        if tri!(self.peek()).is_none() {
+            return Ok(());
+        }
+        match tri!(self.parse_whitespace()) {
+            None => Err(Error::syntax(ErrorCode::RawValueComment, 0, 0)),
+            Some(_) => Err(self.peek_error(ErrorCode::TrailingCharacters)),
+        }
+    }
 }
 
 impl FromStr for Number {

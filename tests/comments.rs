@@ -140,3 +140,112 @@ fn comment_only_input() {
     let err = from_str::<Value>("// nothing").unwrap_err();
     assert!(err.is_eof());
 }
+
+#[cfg(feature = "raw_value")]
+#[test]
+fn raw_value_keeps_comments() {
+    use laxjson::value::RawValue;
+    let text = "[1, // line\n 2, /* block */ 3]";
+    let raw: Box<RawValue> = from_str(text).unwrap();
+    assert_eq!(raw.get(), text);
+}
+
+#[cfg(feature = "raw_value")]
+#[test]
+fn raw_value_validation_accepts_inner_comments() {
+    let mut map = laxjson::Map::new();
+    let text = "[1, // line\n 2, /* block */ \"http://x//y\"]";
+    map.insert(
+        "$serde_json::private::RawValue".to_owned(),
+        Value::String(text.to_owned()),
+    );
+    let raw = <Box<laxjson::value::RawValue> as serde::Deserialize>::deserialize(&map).unwrap();
+    assert_eq!(raw.get(), text);
+}
+
+#[cfg(feature = "raw_value")]
+fn forged(text: &str) -> Result<Box<laxjson::value::RawValue>, laxjson::Error> {
+    let mut map = laxjson::Map::new();
+    map.insert(
+        "$serde_json::private::RawValue".to_owned(),
+        Value::String(text.to_owned()),
+    );
+    <Box<laxjson::value::RawValue> as serde::Deserialize>::deserialize(&map)
+}
+
+#[cfg(feature = "raw_value")]
+#[test]
+fn raw_value_validation_rejects_edge_comments() {
+    for text in [
+        "1 //",
+        "1 // c",
+        "1 /* c */",
+        "[1] // c",
+        "/* c */ 1",
+        "// c\n1",
+        "/**/[1]",
+        r#""a" /* c */"#,
+    ] {
+        let err = forged(text).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "RawValue has leading or trailing comment",
+            "{text}"
+        );
+        assert!(err.is_data(), "{text}");
+    }
+}
+
+#[cfg(feature = "raw_value")]
+#[test]
+fn raw_value_validation_edge_errors_unchanged() {
+    // Garbage after the value is still a trailing characters error.
+    assert_eq!(
+        forged("1 x").unwrap_err().to_string(),
+        "trailing characters at line 1 column 3"
+    );
+    assert!(forged("1 //x\ny").is_err());
+    // Whitespace at the edges keeps its own error.
+    assert_eq!(
+        forged("1 ").unwrap_err().to_string(),
+        "RawValue has leading or trailing whitespace"
+    );
+    // Malformed comments are syntax errors, not silently accepted.
+    assert!(forged("1 /").is_err());
+    assert!(forged("1 /* c").is_err());
+}
+
+#[cfg(feature = "raw_value")]
+#[test]
+fn raw_value_validation_comment_markers_in_strings() {
+    for text in [
+        r#""http://x//y""#,
+        r#""/* c */""#,
+        r#"["//", "/*"]"#,
+        r#"{"//":"/**/"}"#,
+    ] {
+        assert_eq!(forged(text).unwrap().get(), text);
+    }
+}
+
+#[cfg(feature = "raw_value")]
+#[test]
+fn raw_value_from_str_drops_edge_comments() {
+    use laxjson::value::RawValue;
+    // Parsing copies only the value, so edge comments never reach the RawValue.
+    let raw: Box<RawValue> = from_str("1 //").unwrap();
+    assert_eq!(raw.get(), "1");
+    let raw: Box<RawValue> = from_str("/* c */ [1] // c").unwrap();
+    assert_eq!(raw.get(), "[1]");
+}
+
+#[cfg(feature = "raw_value")]
+#[test]
+fn raw_value_roundtrips_after_validation() {
+    // The output of a validated RawValue parses back to the same value.
+    let raw = forged("[1, /* c */ 2]").unwrap();
+    let out = laxjson::to_string(&json!({ "data": raw, "role": "user" })).unwrap();
+    let back: Value = from_str(&out).unwrap();
+    assert_eq!(back["role"], "user");
+    assert_eq!(back["data"], json!([1, 2]));
+}

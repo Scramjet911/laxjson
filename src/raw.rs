@@ -124,9 +124,14 @@ impl RawValue {
         if json.starts_with(WHITESPACE) || json.ends_with(WHITESPACE) {
             return Err(Error::syntax(ErrorCode::RawValueWhitespace, 0, 0));
         }
+        // Comments count as whitespace to the parser. One at either end would
+        // survive serialization and could comment out what follows the value.
+        if json.starts_with('/') {
+            return Err(Error::syntax(ErrorCode::RawValueComment, 0, 0));
+        }
         let mut de = crate::Deserializer::from_str(json);
         tri!(de.ignore_raw_value());
-        tri!(de.end());
+        tri!(de.end_raw_value());
         Ok(Self::from_already_validated_borrowed(json))
     }
 

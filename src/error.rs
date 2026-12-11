@@ -55,7 +55,9 @@ impl Error {
         match self.err.code {
             ErrorCode::Message(_) => Category::Data,
             #[cfg(feature = "raw_value")]
-            ErrorCode::NestedRawValue | ErrorCode::RawValueWhitespace => Category::Data,
+            ErrorCode::NestedRawValue
+            | ErrorCode::RawValueWhitespace
+            | ErrorCode::RawValueComment => Category::Data,
             ErrorCode::Io(_) => Category::Io,
             ErrorCode::EofWhileParsingList
             | ErrorCode::EofWhileParsingObject
@@ -322,6 +324,10 @@ pub(crate) enum ErrorCode {
     /// RawValue has leading or trailing whitespace.
     #[cfg(feature = "raw_value")]
     RawValueWhitespace,
+
+    /// RawValue has a leading or trailing comment.
+    #[cfg(feature = "raw_value")]
+    RawValueComment,
 }
 
 impl Error {
@@ -405,6 +411,8 @@ impl Display for ErrorCode {
             ErrorCode::RawValueWhitespace => {
                 f.write_str("RawValue has leading or trailing whitespace")
             }
+            #[cfg(feature = "raw_value")]
+            ErrorCode::RawValueComment => f.write_str("RawValue has leading or trailing comment"),
         }
     }
 }
